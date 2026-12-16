@@ -2,7 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Académie 2B · maquette interactive</title>
 <style>
   :root { --ink:#1E2433; --muted:#666A72; --teal:#3F6E72; --bg:#E9EAE6; }
@@ -324,9 +327,10 @@ function fit() {
   p.style.transform = `scale(${k})`;
 }
 function fitMobile() {
-  if (innerWidth > 760) { screen.style.transform = ""; screen.style.width = ""; screen.style.height = ""; return; }
-  const k = innerWidth / 390;
-  Object.assign(screen.style, { width: "390px", height: (innerHeight / k) + "px", transform: `scale(${k})`, transformOrigin: "0 0" });
+  if (innerWidth > 760) { screen.removeAttribute("style"); return; }
+  const W = innerWidth, H = innerHeight, k = Math.min(W / 390, H / 844);
+  const h = Math.max(844, H / k);
+  Object.assign(screen.style, { position: "absolute", width: "390px", height: h + "px", left: ((W - 390 * k) / 2) + "px", top: ((H - h * k) / 2) + "px", transform: `scale(${k})`, transformOrigin: "0 0", borderRadius: (W - 390 * k > 8 ? 28 : 0) + "px" });
 }
 document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => setVersion(b.dataset.v));
 document.getElementById("back").onclick = back;
