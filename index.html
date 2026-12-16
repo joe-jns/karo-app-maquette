@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Académie 2B · maquette interactive</title>
+<style>
+  :root { --ink:#1E2433; --muted:#666A72; --teal:#3F6E72; --bg:#E9EAE6; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { height:100%; }
+  body { font-family: "DM Sans", system-ui, sans-serif; background:var(--bg); color:var(--ink); display:flex; overflow:hidden; }
+  aside { width:300px; flex:none; padding:28px 24px; display:flex; flex-direction:column; gap:20px; overflow-y:auto; }
+  aside h1 { font-size:22px; line-height:1.15; letter-spacing:-0.02em; }
+  aside p { font-size:14px; color:var(--muted); line-height:1.45; }
+  .seg { display:flex; background:#fff; border-radius:999px; padding:4px; }
+  .seg button { flex:1; border:0; background:none; padding:10px 0; border-radius:999px; font:600 15px/1 inherit; font-family:inherit; color:var(--ink); cursor:pointer; transition:background .25s, color .25s; }
+  .seg button.on { background:var(--teal); color:#fff; }
+  .list { display:flex; flex-direction:column; gap:2px; }
+  .list button { text-align:left; border:0; background:none; padding:8px 10px; border-radius:8px; font:500 14px/1.2 inherit; font-family:inherit; color:var(--ink); cursor:pointer; }
+  .list button:hover { background:#fff; }
+  .list button.on { background:#fff; font-weight:700; }
+  .list .grp { font-size:13px; color:var(--muted); padding:12px 10px 4px; }
+  .tools { display:flex; gap:8px; }
+  .tools button { flex:1; border:0; background:#fff; padding:10px; border-radius:999px; font:600 14px/1 inherit; font-family:inherit; cursor:pointer; color:var(--ink); }
+  main { flex:1; display:grid; place-items:center; min-width:0; min-height:0; height:100%; overflow:hidden; }
+  .phone { position:relative; width:410px; height:864px; border-radius:48px; background:#111; padding:10px; box-shadow:0 30px 60px -20px rgba(20,25,35,.35); transform-origin:center; }
+  .screen { position:relative; width:100%; height:100%; border-radius:38px; overflow:hidden; background:#F3F4F1; }
+  .view { position:absolute; inset:0; overflow-y:auto; overflow-x:hidden; scrollbar-width:none; background:#F3F4F1; will-change:transform; }
+  .view::-webkit-scrollbar { display:none; }
+  .view .content { position:relative; width:390px; }
+  .view .content img { display:block; width:390px; user-select:none; -webkit-user-drag:none; }
+  .fixed { position:absolute; left:0; width:390px; background-size:390px auto; background-repeat:no-repeat; pointer-events:none; z-index:3; }
+  .hot { position:absolute; cursor:pointer; border-radius:14px; z-index:4; -webkit-tap-highlight-color:transparent; }
+  .fixed-hots { position:absolute; left:0; bottom:0; width:390px; z-index:5; }
+  .hint .hot { background:rgba(63,110,114,.16); outline:2px solid rgba(63,110,114,.55); transition:background .2s; }
+  .ripple { position:absolute; border-radius:50%; background:rgba(255,255,255,.55); pointer-events:none; transform:scale(0); animation:rip .5s ease-out forwards; z-index:9; }
+  @keyframes rip { to { transform:scale(1); opacity:0; } }
+  .flip { position:absolute; z-index:20; background-repeat:no-repeat; border-radius:12px; backface-visibility:hidden; pointer-events:none; }
+  .toast { position:absolute; left:50%; bottom:110px; transform:translate(-50%,20px); background:var(--ink); color:#fff; padding:12px 18px; border-radius:999px; font-size:14px; font-weight:600; opacity:0; transition:all .3s cubic-bezier(.2,.8,.2,1); z-index:30; white-space:nowrap; pointer-events:none; }
+  .toast.on { opacity:1; transform:translate(-50%,0); }
+  @media (max-width: 760px) {
+    aside { display:none; }
+    body { background:#000; }
+    .phone { width:100vw; height:100dvh; border-radius:0; padding:0; box-shadow:none; }
+    .screen { border-radius:0; }
+    .mob { display:flex !important; }
+  }
+  .mob { display:none; position:fixed; top:8px; right:8px; z-index:50; gap:4px; background:rgba(255,255,255,.9); border-radius:999px; padding:3px; }
+  .mob button { border:0; background:none; padding:6px 10px; border-radius:999px; font:700 12px/1 system-ui; }
+  .mob button.on { background:var(--teal); color:#fff; }
+  @media (prefers-reduced-motion: reduce) { .view, .flip { transition:none !important; animation:none !important; } }
+</style>
+</head>
+<body>
+<aside>
+  <div>
+    <h1>Académie 2B<br>maquette interactive</h1>
+  </div>
+  <div class="seg" id="seg">
+    <button data-v="v1">V1</button>
+    <button data-v="v2">V2 · coach doux</button>
+  </div>
+  <p>Touche les boutons et les cartes comme dans l'app. Un tap dans le vide montre les zones cliquables. La molette ou le doigt fait défiler les écrans longs.</p>
+  <div class="tools">
+    <button id="back">← Retour</button>
+    <button id="restart">Recommencer</button>
+  </div>
+  <div class="list" id="list"></div>
+</aside>
+<main>
+  <div class="phone" id="phone"><div class="screen" id="screen"><div class="toast" id="toast"></div></div></div>
+</main>
+<div class="mob" id="mob"><button data-v="v1">V1</button><button data-v="v2">V2</button></div>
+
+<script>
+const BACK = "<back>";
+const TABS = {
+  v1: { y:766, h:78, ids:["GUuoj","yn9az","a6IooP","tr9VD","eStyC"] },
+  v2: { y:756, h:88, ids:["TcOQp","nNgEg","dhhIK","ScMuk","YCaN3"] }
+};
+const bottom = (to, y=700, h=120) => [20, y, 350, h, to];
+const D = {
+  v1: {
+    start: "C3Abs",
+    groups: [
+      ["Bienvenue et compte", ["C3Abs","RY8ij","LSayx","htyY6","O1BhU","S7tZXV"]],
+      ["L'app au quotidien", ["GUuoj","v1Ropb","yn9az","ZTmej","a6IooP","p22XJ"]],
+      ["Journal, profil, abonnement", ["tr9VD","Pz3wi","eStyC","RCFD6","CWhT4","bv7RF"]]
+    ],
+    s: {
+      C3Abs: { n:"Bienvenue", h:[[20,690,350,64,"RY8ij"],[40,760,310,40,"O1BhU"]] },
+      RY8ij: { n:"Onboarding · Carte du jour", h:[bottom("LSayx",705,80),[290,56,100,44,"htyY6"]] },
+      LSayx: { n:"Onboarding · Parcours", h:[bottom("htyY6",705,80)] },
+      htyY6: { n:"Inscription", h:[[20,515,350,60,"S7tZXV"],[20,615,350,56,"S7tZXV"],[60,795,270,32,"O1BhU"]] },
+      O1BhU: { n:"Connexion", h:[[20,480,350,60,"GUuoj"],[20,580,350,56,"GUuoj"],[40,795,310,32,"htyY6"]] },
+      S7tZXV: { n:"Tes intentions", h:[[14,62,48,48,BACK],bottom("GUuoj",725,90)] },
+      GUuoj: { n:"Accueil", tall:"M2UtxN", tab:0, h:[[14,72,56,56,"eStyC"],[316,72,58,56,"CWhT4"],[20,192,170,168,"v1Ropb","flip"],[200,192,170,168,"p22XJ"],[300,392,80,34,"yn9az"],[20,430,350,90,"ZTmej"]] },
+      v1Ropb: { n:"Carte du jour · révélée", card:[55,124,280,379], h:[[14,60,50,50,BACK],[160,596,72,88,"p22XJ"],[20,722,350,58,"Pz3wi"]] },
+      yn9az: { n:"Parcours", tall:"QVqj9", tab:1, h:[[14,72,56,56,"eStyC"],[20,238,350,244,"ZTmej"],[20,497,350,228,"ZTmej"],[20,738,350,200,"ZTmej"]] },
+      ZTmej: { n:"Parcours · jour 8", h:[[14,60,50,50,BACK],[20,335,350,70,"p22XJ"],bottom("yn9az",725,90)] },
+      a6IooP: { n:"Ressources", tab:2, h:[[14,72,56,56,"eStyC"],[20,380,350,150,"p22XJ"],[20,540,350,210,"p22XJ"]] },
+      p22XJ: { n:"Lecteur vidéo", h:[[14,62,50,50,BACK]] },
+      tr9VD: { n:"Journal", tall:"pBjoa", tab:3, h:[[14,72,56,56,"eStyC"],[318,140,58,58,"Pz3wi"]] },
+      Pz3wi: { n:"Nouvelle entrée", h:[[6,60,90,44,BACK],[280,60,110,44,"tr9VD","toast:Entrée enregistrée"]] },
+      eStyC: { n:"Profil", tab:4, h:[[318,68,58,58,"RCFD6"],[20,120,350,140,"bv7RF"]] },
+      RCFD6: { n:"Réglages", h:[[12,64,50,50,BACK],[20,226,350,42,"bv7RF"]] },
+      CWhT4: { n:"Notifications", h:[[12,64,50,50,BACK],[20,165,350,80,"v1Ropb"],[20,250,350,98,"ZTmej"],[20,545,350,80,"p22XJ"]] },
+      bv7RF: { n:"Abonnement", h:[[316,60,58,58,BACK],bottom("GUuoj",730,80)] }
+    }
+  },
+  v2: {
+    start: "mqOev",
+    groups: [
+      ["Bienvenue et compte", ["mqOev","v5So7j","hJpNp","iKEmz","H45W6G"]],
+      ["L'app au quotidien", ["TcOQp","hb3RW","Y3q7gZ","nNgEg","cw1OX","dhhIK"]],
+      ["Journal, profil, abonnement", ["ScMuk","QdN7y","YCaN3","fTfjz","TMmy8"]]
+    ],
+    s: {
+      mqOev: { n:"Bienvenue", h:[[24,712,342,66,"v5So7j"],[90,782,210,36,"TcOQp"]] },
+      v5So7j: { n:"Ton guide", h:[[12,62,48,48,BACK],[300,62,90,44,"H45W6G"],bottom("hJpNp",745,75)] },
+      hJpNp: { n:"Comment ça marche", h:[[12,62,48,48,BACK],[300,62,90,44,"H45W6G"],bottom("iKEmz",745,75)] },
+      iKEmz: { n:"Ton objectif", h:[[12,62,48,48,BACK],bottom("H45W6G",745,75)] },
+      H45W6G: { n:"Créer ton compte", h:[[12,62,48,48,BACK],bottom("TcOQp",745,75)] },
+      TcOQp: { n:"Accueil", tab:0, h:[[322,62,56,56,"YCaN3"],[20,248,350,330,"hb3RW","flip"],[20,592,350,66,"cw1OX"],[20,670,350,76,"Y3q7gZ"]], flipFrom:[137,302,115,169] },
+      hb3RW: { n:"Carte révélée", card:[60,136,270,365], h:[[16,64,50,50,BACK],[232,518,58,58,"cw1OX"],[24,748,342,66,"QdN7y"]] },
+      Y3q7gZ: { n:"Action du jour", h:[[16,64,50,50,BACK],[24,712,342,66,"TcOQp","toast:Bravo, jour 3 complété"],[120,785,150,32,BACK]] },
+      nNgEg: { n:"Parcours", tall:"bgATv", tab:1, h:[[20,221,350,182,"Y3q7gZ"],[20,415,350,170,"Y3q7gZ"],[20,597,350,212,"Y3q7gZ"]] },
+      cw1OX: { n:"Lecteur audio", h:[[16,64,50,50,BACK],[24,744,342,68,"QdN7y"]] },
+      dhhIK: { n:"Ressources", tab:2, h:[[20,418,350,94,"cw1OX"],[20,520,350,82,"cw1OX"],[20,612,350,82,"cw1OX"]] },
+      ScMuk: { n:"Journal", tab:3, h:[[284,678,90,62,"QdN7y"]] },
+      QdN7y: { n:"Nouvelle entrée", h:[[10,60,90,44,BACK],[262,60,128,44,"ScMuk","toast:Entrée enregistrée"]] },
+      YCaN3: { n:"Profil", tab:4, h:[[324,64,50,50,"fTfjz"],[20,578,350,54,"TMmy8"]] },
+      fTfjz: { n:"Réglages", h:[[16,64,50,50,BACK]] },
+      TMmy8: { n:"Abonnement", h:[[324,64,50,50,BACK],[24,692,342,66,"TcOQp","toast:Bienvenue dans l'Académie"]] }
+    }
+  }
+};
+
+const screen = document.getElementById("screen");
+const toastEl = document.getElementById("toast");
+let ver = new URLSearchParams(location.search).get("v") === "v1" ? "v1" : "v2";
+let stack = [], cur = null, busy = false;
+
+const src = (v, id, tall) => tall ? `${v}/tall/${tall}.webp` : `${v}/${id}.webp`;
+
+function build(v, id) {
+  const s = D[v].s[id];
+  const view = document.createElement("div");
+  view.className = "view";
+  const c = document.createElement("div");
+  c.className = "content";
+  const img = new Image();
+  img.src = src(v, id, s.tall);
+  img.alt = s.n;
+  img.draggable = false;
+  c.appendChild(img);
+  for (const [x, y, w, h, to, fx] of s.h) addHot(c, x, y, w, h, to, fx);
+  view.appendChild(c);
+  if (s.tall) {
+    const t = TABS[v];
+    const top = document.createElement("div");
+    top.className = "fixed";
+    Object.assign(top.style, { top: 0, height: "62px", backgroundImage: `url(${src(v, id)})`, backgroundPosition: "0 0" });
+    const bar = document.createElement("div");
+    bar.className = "fixed";
+    Object.assign(bar.style, { bottom: 0, height: t.h + "px", backgroundImage: `url(${src(v, id)})`, backgroundPosition: `0 -${t.y}px` });
+    view.append(top, bar);
+  }
+  if (s.tab !== undefined) {
+    const t = TABS[v];
+    const hots = document.createElement("div");
+    hots.className = "fixed-hots";
+    hots.style.height = t.h + "px";
+    t.ids.forEach((to, i) => addHot(hots, i * 78, 0, 78, t.h, to, "tab"));
+    view.appendChild(hots);
+  }
+  view.addEventListener("click", e => {
+    if (e.target.closest(".hot")) return;
+    view.classList.add("hint");
+    setTimeout(() => view.classList.remove("hint"), 700);
+  });
+  if (s.tall) view.addEventListener("scroll", () => {
+    const hots = view.querySelector(".fixed-hots");
+    if (hots) hots.style.transform = `translateY(${view.scrollTop}px)`;
+    view.querySelectorAll(".fixed").forEach(f => f.style.transform = `translateY(${view.scrollTop}px)`);
+  });
+  return view;
+}
+
+function addHot(parent, x, y, w, h, to, fx) {
+  const a = document.createElement("div");
+  a.className = "hot";
+  Object.assign(a.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+  a.addEventListener("click", e => {
+    e.stopPropagation();
+    ripple(a, e);
+    if (fx === "flip") return flip(to);
+    if (to === BACK) return back();
+    go(to, fx === "tab" ? "fade" : "push", fx && fx.startsWith("toast:") ? fx.slice(6) : null);
+  });
+  parent.appendChild(a);
+}
+
+function ripple(el, e) {
+  const r = el.getBoundingClientRect(), k = r.width / el.offsetWidth || 1;
+  const size = Math.max(el.offsetWidth, el.offsetHeight) * 1.2;
+  const d = document.createElement("span");
+  d.className = "ripple";
+  Object.assign(d.style, { width: size + "px", height: size + "px", left: ((e.clientX - r.left) / k - size / 2) + "px", top: ((e.clientY - r.top) / k - size / 2) + "px" });
+  el.style.overflow = "hidden";
+  el.appendChild(d);
+  setTimeout(() => d.remove(), 520);
+}
+
+function show(id, mode) {
+  const v = ver, next = build(v, id), prev = cur;
+  screen.insertBefore(next, toastEl);
+  const ease = "cubic-bezier(.2,.8,.2,1)";
+  if (!prev || mode === "none") { prev && prev.remove(); cur = next; return Promise.resolve(); }
+  busy = true;
+  const frames = {
+    push: [[{ transform: "translateX(100%)" }, { transform: "translateX(0)" }], [{ transform: "translateX(0)", filter: "brightness(1)" }, { transform: "translateX(-28%)", filter: "brightness(.8)" }]],
+    pop: [[{ transform: "translateX(-28%)", filter: "brightness(.8)" }, { transform: "translateX(0)", filter: "brightness(1)" }], [{ transform: "translateX(0)" }, { transform: "translateX(100%)" }]],
+    fade: [[{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], [{ opacity: 1 }, { opacity: 0 }]],
+    up: [[{ transform: "translateY(100%)" }, { transform: "none" }], [{ opacity: 1 }, { opacity: .6 }]]
+  }[mode];
+  if (mode === "pop") screen.insertBefore(next, prev);
+  const dur = mode === "fade" ? 260 : 380;
+  const a1 = next.animate(frames[0], { duration: dur, easing: ease });
+  prev.animate(frames[1], { duration: dur, easing: ease, fill: "forwards" });
+  cur = next;
+  return a1.finished.then(() => { prev.remove(); busy = false; });
+}
+
+function go(id, mode = "push", toastMsg) {
+  if (busy) return;
+  const tabMode = mode === "fade";
+  if (tabMode) stack = [id]; else stack.push(id);
+  show(id, mode).then(() => toastMsg && toast(toastMsg));
+  syncList();
+}
+function back() {
+  if (busy || stack.length < 2) return;
+  stack.pop();
+  show(stack[stack.length - 1], "pop");
+  syncList();
+}
+function toast(m) {
+  toastEl.textContent = m;
+  toastEl.classList.add("on");
+  setTimeout(() => toastEl.classList.remove("on"), 1800);
+}
+
+function flip(to) {
+  if (busy) return;
+  const v = ver, from = D[v].s[stack[stack.length - 1]], dest = D[v].s[to];
+  const fr = from.flipFrom || from.h.find(h => h[5] === "flip").slice(0, 4);
+  const [x, y, w, h] = fr, sc = cur.scrollTop;
+  const a = document.createElement("div");
+  a.className = "flip";
+  Object.assign(a.style, { left: x + "px", top: (y - sc) + "px", width: w + "px", height: h + "px", backgroundImage: `url(${src(v, stack[stack.length - 1])})`, backgroundSize: "390px auto", backgroundPosition: `-${x}px -${y}px` });
+  screen.appendChild(a);
+  busy = true;
+  const [X, Y, W, H] = dest.card;
+  const midScale = [W / w, H / h];
+  a.animate([
+    { transform: "perspective(900px) rotateY(0) translate(0,0)" },
+    { transform: `perspective(900px) translate(${X + W / 2 - x - w / 2}px, ${Y + H / 2 - y - h / 2 + sc}px) scale(${(midScale[0] + 1) / 2}, ${(midScale[1] + 1) / 2}) rotateY(90deg)` }
+  ], { duration: 320, easing: "cubic-bezier(.5,0,.75,0)", fill: "forwards" }).finished.then(() => {
+    a.remove();
+    stack.push(to);
+    const next = build(v, to);
+    next.style.opacity = 0;
+    screen.insertBefore(next, toastEl);
+    const b = document.createElement("div");
+    b.className = "flip";
+    Object.assign(b.style, { left: X + "px", top: Y + "px", width: W + "px", height: H + "px", backgroundImage: `url(${src(v, to)})`, backgroundSize: "390px auto", backgroundPosition: `-${X}px -${Y}px`, borderRadius: "16px" });
+    screen.appendChild(b);
+    next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: "forwards" });
+    const prev = cur;
+    prev.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: "forwards" });
+    b.animate([{ transform: "perspective(900px) rotateY(-90deg) scale(.9)" }, { transform: "perspective(900px) rotateY(0) scale(1)" }], { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" }).finished.then(() => {
+      b.remove(); prev.remove(); next.style.opacity = 1; cur = next; busy = false;
+    });
+    syncList();
+  });
+}
+
+function setVersion(v) {
+  ver = v;
+  document.querySelectorAll("[data-v]").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+  history.replaceState(null, "", "?v=" + v);
+  stack = [D[v].start];
+  if (cur) { cur.remove(); cur = null; }
+  show(D[v].start, "none");
+  renderList();
+  preload(v);
+}
+function renderList() {
+  const list = document.getElementById("list");
+  list.innerHTML = "";
+  for (const [g, ids] of D[ver].groups) {
+    const t = document.createElement("div"); t.className = "grp"; t.textContent = g; list.appendChild(t);
+    for (const id of ids) {
+      const b = document.createElement("button");
+      b.textContent = D[ver].s[id].n; b.dataset.id = id;
+      b.onclick = () => { stack = [id]; show(id, "fade"); syncList(); };
+      list.appendChild(b);
+    }
+  }
+  syncList();
+}
+function syncList() {
+  const top = stack[stack.length - 1];
+  document.querySelectorAll("#list button").forEach(b => b.classList.toggle("on", b.dataset.id === top));
+}
+function preload(v) {
+  for (const [id, s] of Object.entries(D[v].s)) { new Image().src = src(v, id); if (s.tall) new Image().src = src(v, id, s.tall); }
+}
+function fit() {
+  const p = document.getElementById("phone");
+  if (innerWidth <= 760) { p.style.transform = ""; return; }
+  const k = Math.min(1, (innerHeight - 40) / 864);
+  p.style.transform = `scale(${k})`;
+}
+function fitMobile() {
+  if (innerWidth > 760) { screen.style.transform = ""; screen.style.width = ""; screen.style.height = ""; return; }
+  const k = innerWidth / 390;
+  Object.assign(screen.style, { width: "390px", height: (innerHeight / k) + "px", transform: `scale(${k})`, transformOrigin: "0 0" });
+}
+document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => setVersion(b.dataset.v));
+document.getElementById("back").onclick = back;
+document.getElementById("restart").onclick = () => setVersion(ver);
+addEventListener("keydown", e => { if (e.key === "Escape" || e.key === "Backspace") back(); });
+addEventListener("resize", () => { fit(); fitMobile(); });
+fit(); fitMobile();
+setVersion(ver);
+</script>
+</body>
+</html>
